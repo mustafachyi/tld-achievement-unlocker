@@ -1,0 +1,78 @@
+<Project>
+
+  <PropertyGroup>
+    <BaseOutputPath>$(TEMP)\achievement-unlocker\bin\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(TEMP)\achievement-unlocker\obj\</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>$(BaseIntermediateOutputPath)</MSBuildProjectExtensionsPath>
+  </PropertyGroup>
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>AchievementUnlocker</AssemblyName>
+    <RootNamespace>AchievementUnlocker</RootNamespace>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DebugType>embedded</DebugType>
+    <PlatformTarget>x64</PlatformTarget>
+    <SteamAppId>305620</SteamAppId>
+    <OutputPath>$(BaseOutputPath)$(Configuration)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <ResolveTheLongDarkGamePathScriptPath>$(MSBuildProjectDirectory)\build\resolve-the-long-dark-path.ps1</ResolveTheLongDarkGamePathScriptPath>
+  </PropertyGroup>
+
+  <Target Name="ResolveTheLongDarkGamePath" BeforeTargets="ResolveAssemblyReferences" Condition="'$(TheLongDarkGamePath)' == ''">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(ResolveTheLongDarkGamePathScriptPath)&quot; -AppId &quot;$(SteamAppId)&quot;" ConsoleToMSBuild="true" StandardOutputImportance="Low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="TheLongDarkGamePath" />
+    </Exec>
+  </Target>
+
+  <Target Name="PrepareTheLongDarkReferences" BeforeTargets="ResolveAssemblyReferences" DependsOnTargets="ResolveTheLongDarkGamePath">
+    <PropertyGroup>
+      <TheLongDarkModsPath>$(TheLongDarkGamePath)\Mods</TheLongDarkModsPath>
+      <MelonLoaderNet6Path>$(TheLongDarkGamePath)\MelonLoader\net6</MelonLoaderNet6Path>
+      <Il2CppAssembliesPath>$(TheLongDarkGamePath)\MelonLoader\Il2CppAssemblies</Il2CppAssembliesPath>
+    </PropertyGroup>
+
+    <Error Condition="'$(TheLongDarkGamePath)' == ''" Text="TheLongDarkGamePath was not resolved. Pass it manually with /p:TheLongDarkGamePath=&quot;D:\Path\To\TheLongDark&quot;." />
+    <Error Condition="!Exists('$(TheLongDarkGamePath)\tld.exe')" Text="TheLongDarkGamePath does not point to a valid The Long Dark game root." />
+    <Error Condition="!Exists('$(MelonLoaderNet6Path)\MelonLoader.dll')" Text="MelonLoader.dll was not found under MelonLoader\net6." />
+    <Error Condition="!Exists('$(MelonLoaderNet6Path)\Il2CppInterop.Runtime.dll')" Text="Il2CppInterop.Runtime.dll was not found under MelonLoader\net6." />
+    <Error Condition="!Exists('$(Il2CppAssembliesPath)')" Text="Il2CppAssemblies was not found under MelonLoader." />
+    <Error Condition="!Exists('$(Il2CppAssembliesPath)\Assembly-CSharp.dll')" Text="Assembly-CSharp.dll was not found under MelonLoader\Il2CppAssemblies." />
+    <Error Condition="!Exists('$(Il2CppAssembliesPath)\UnityEngine.CoreModule.dll')" Text="UnityEngine.CoreModule.dll was not found under MelonLoader\Il2CppAssemblies." />
+    <Error Condition="!Exists('$(TheLongDarkModsPath)\ModSettings.dll')" Text="ModSettings.dll was not found under TheLongDark\Mods. Install ModSettings or pass a valid TheLongDarkGamePath." />
+
+    <ItemGroup>
+      <Il2CppAssemblyReference Include="$(Il2CppAssembliesPath)\*.dll" />
+      <MelonLoaderAssemblyReference Include="MelonLoader;Il2CppInterop.Runtime" />
+
+      <Reference Include="%(MelonLoaderAssemblyReference.Identity)">
+        <HintPath>$(MelonLoaderNet6Path)\%(MelonLoaderAssemblyReference.Identity).dll</HintPath>
+        <Private>false</Private>
+      </Reference>
+
+      <Reference Include="%(Il2CppAssemblyReference.Filename)">
+        <HintPath>%(Il2CppAssemblyReference.FullPath)</HintPath>
+        <Private>false</Private>
+      </Reference>
+
+      <Reference Include="ModSettings">
+        <HintPath>$(TheLongDarkModsPath)\ModSettings.dll</HintPath>
+        <Private>false</Private>
+      </Reference>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="CopyToTheLongDarkMods" AfterTargets="Build" DependsOnTargets="PrepareTheLongDarkReferences">
+    <MakeDir Directories="$(TheLongDarkModsPath)" Condition="!Exists('$(TheLongDarkModsPath)')" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(TheLongDarkModsPath)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+
+</Project>
